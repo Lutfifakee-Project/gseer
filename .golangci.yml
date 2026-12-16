@@ -1,0 +1,87 @@
+# GSEER golangci-lint configuration — v0.4.0 (ported from the upstream
+# repository per owner decision D4: keep the golangci-lint capability).
+# golangci-lint v2 format.  The lint set is conservative; it can be
+# tightened as the codebase grows.
+#
+# Local parity check: tools/bin/golangci-lint run ./... (v2.15.0).
+
+version: "2"
+
+run:
+  timeout: 5m
+  go: "1.25"
+
+linters:
+  default: standard
+  enable:
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    - gosec
+    - misspell
+    - revive
+    - unconvert
+    - unparam
+    - gocritic
+    - bodyclose
+    - copyloopvar
+    - dupword
+    - gocyclo
+    - nakedret
+    - prealloc
+    - rowserrcheck
+    - sqlclosecheck
+    - whitespace
+
+  settings:
+    gocyclo:
+      min-complexity: 20
+    revive:
+      severity: warning
+      rules:
+        - name: blank-imports
+        - name: context-as-argument
+        - name: context-keys-type
+        - name: dot-imports
+        - name: error-naming
+        - name: error-strings
+        - name: error-return
+        - name: errorf
+        - name: exported
+          disabled: true # v0.4.0: full doc-comment enforcement is not gated yet
+        - name: if-return
+        - name: increment-decrement
+        - name: indent-error-flow
+        - name: range
+        - name: receiver-naming
+        - name: time-naming
+        - name: var-declaration
+        - name: var-naming
+
+  exclusions:
+    # Test files get more latitude: common test patterns trip default
+    # linters without indicating real bugs.
+    paths:
+      - "_test\\.go"
+    rules:
+      # errcheck: ignore Println/Printf/Print in test code.
+      - linters: [errcheck]
+        text: "Println|Printf|Print"
+        path: "_test\\.go"
+      # gosec G104 (errors unhandled) — acceptable in test boilerplate.
+      - linters: [gosec]
+        text: "G104"
+        path: "_test\\.go"
+      # dupword false-positive: cmd/gseer/main.go usage() lists the query
+      # syntax verbatim (`domain example.com  exact domain`) — the word
+      # "domain" appears twice on the line because the line documents both
+      # the syntax and its meaning, like the upstream root help-text
+      # exclusion.
+      - linters: [dupword]
+        path: "cmd/gseer/main\\.go"
+
+issues:
+  max-same-issues: 0
+  max-issues-per-linter: 0

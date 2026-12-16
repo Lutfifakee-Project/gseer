@@ -1,0 +1,9 @@
+# GSEER .gitattributes — ported from the upstream repository for v0.4.0
+# (owner decision D4: keep line-ending determinism conventions).
+#
+# Upstream pins *.sql to eol=lf because go:embed reads migration files at
+# build time and pinned SHA-256 hashes must be stable across platforms.
+# v0.4.0 embeds its store migrations as Go string literals (no .sql files in
+# the tree today), but the rule is kept as forward protection: any future
+# embedded SQL artifact keeps deterministic LF checkouts on all platforms.
+*.sql eol=lf

@@ -1,0 +1,117 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout (full history — needed for commit identity)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Tag↔version binding (fail-closed — only v0.4.2 may publish)
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          case "$REF_NAME" in
+            v0.4.2) echo "tag $REF_NAME matches locked binary version 0.4.2" ;;
+            *) echo "::error::tag $REF_NAME does not match locked binary version 0.4.2 — refusing to publish"; exit 1 ;;
+          esac
+
+      - name: Setup Go (pinned)
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+
+      - name: CI gates (fail-closed)
+        run: |
+          test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+          go vet ./...
+          go install honnef.co/go/tools/cmd/staticcheck@2026.2.2
+          "$(go env GOPATH)/bin/staticcheck" ./...
+          go test ./... -count=1
+
+      - name: Release guard — never overwrite an existing release (fail-closed, verified 404 only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          ### GUARD-BEGIN (fail-closed release absence — diuji via harness extraction)
+          set -euo pipefail
+          guard_err="$(mktemp)"
+          trap 'rm -f "$guard_err"' EXIT
+          # F23 v3.5: status HTTP diperoleh EKSPLISIT dan NUMERIK via curl '%{http_code}' —
+          # satu respons per eksekusi; stderr TIDAK diparsing. Hanya 404 tunggal = verified absent;
+          # 200 = exists; duplikat/multi-status/malformed/kosong (timeout/DNS/TLS/network)/401/403/429/5xx = STOP
+          set +e
+          guard_code="$(curl -sS --max-time 30 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" -o /dev/null -w '%{http_code}' "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$REF_NAME" 2>"$guard_err")"
+          guard_rc=$?
+          set -e
+          if [ "$guard_rc" -ne 0 ]; then
+            echo "::error::release status UNVERIFIABLE (curl exit $guard_rc — timeout/DNS/TLS/network) — fail-closed STOP:" >&2
+            cat "$guard_err" >&2; exit 1
+          fi
+          if ! [[ "$guard_code" =~ ^[0-9]{3}$ ]]; then
+            echo "::error::release status AMBIGUOUS — bukan kode 3-digit tunggal (duplikasi 404 / multi-status / malformed): '$guard_code' — fail-closed STOP:" >&2
+            exit 1
+          fi
+          case "$guard_code" in
+            404) echo "release absence verified (tepat satu respons HTTP 404) — safe to continue" ;;
+            200) echo "::error::release $REF_NAME already exists (status HTTP 200 verified) — refusing to overwrite" >&2; exit 1 ;;
+            401|403|429) echo "::error::release status UNVERIFIABLE (HTTP $guard_code — auth/izin/rate-limit) — fail-closed STOP:" >&2; exit 1 ;;
+            5??) echo "::error::release status UNVERIFIABLE (HTTP $guard_code — server error) — fail-closed STOP:" >&2; exit 1 ;;
+            *)   echo "::error::release status UNVERIFIABLE (HTTP $guard_code != 404) — fail-closed STOP:" >&2; exit 1 ;;
+          esac
+          ### GUARD-END
+
+      - name: Cross-platform build — 5 targets, clean checkout, commit-stamped
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          SHORT="$(git rev-parse --short HEAD)"
+          for t in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
+            os="${t%/*}"; arch="${t#*/}"; ext=""
+            [ "$os" = "windows" ] && ext=".exe"
+            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
+              -ldflags "-s -w -X github.com/Lutfifakee-Project/gseer/internal/version.Commit=$SHORT" \
+              -o "dist/gseer-0.4.2-$os-$arch$ext" ./cmd/gseer
+          done
+
+      - name: Version + identity smoke (native binary, fail-closed)
+        run: |
+          out="$(./dist/gseer-0.4.2-linux-amd64 -v)"
+          echo "$out"
+          echo "$out" | grep -F "gseer 0.4.2 (commit $(git rev-parse --short HEAD)" \
+            || { echo "version/identity smoke FAILED"; exit 1; }
+
+      - name: SHA256 + exact asset-set assertion (fail-closed)
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum gseer-* > SHA256SUMS
+          expected="$(printf '%s\n' SHA256SUMS gseer-0.4.2-darwin-amd64 gseer-0.4.2-darwin-arm64 gseer-0.4.2-linux-amd64 gseer-0.4.2-linux-arm64 gseer-0.4.2-windows-amd64.exe | sort)"
+          actual="$(ls -A | sort)"
+          test "$actual" = "$expected" || { echo "asset set mismatch"; diff <(printf '%s\n' "$expected") <(printf '%s\n' "$actual"); exit 1; }
+          sha256sum -c SHA256SUMS
+
+      - name: Create GitHub Release (create-only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_NAME: ${{ github.ref_name }}
+        run: gh release create "$REF_NAME" --repo "$GITHUB_REPOSITORY" --title "GSEER Core $REF_NAME" --generate-notes dist/*

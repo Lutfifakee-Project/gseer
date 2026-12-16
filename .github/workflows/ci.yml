@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout (full history — needed for commit identity)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Go (pinned)
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+
+      - name: gofmt (fail-closed)
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+
+      - name: go vet (fail-closed)
+        run: go vet ./...
+
+      - name: staticcheck (version locked 2026.2.2)
+        run: |
+          go install honnef.co/go/tools/cmd/staticcheck@2026.2.2
+          "$(go env GOPATH)/bin/staticcheck" ./...
+
+      - name: go test (locked count)
+        run: go test ./... -count=1
+
+      - name: Native build (CGO_ENABLED=0, commit-stamped)
+        run: |
+          CGO_ENABLED=0 go build -trimpath \
+            -ldflags "-s -w -X github.com/Lutfifakee-Project/gseer/internal/version.Commit=$(git rev-parse --short HEAD)" \
+            -o gseer ./cmd/gseer
+
+      - name: Version smoke test (fail-closed)
+        run: ./gseer -v | grep -F 'gseer 0.4.0 (commit ' || { ./gseer -v; exit 1; }
+
+      - name: Binary commit identity (fail-closed)
+        run: './gseer -v | grep -F "commit $(git rev-parse --short HEAD)" || { ./gseer -v; echo "commit mismatch: binary does not carry HEAD commit"; exit 1; }'
+
+  lint:
+    name: Lint (golangci-lint v2.15.0)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+          cache: true
+      # Version explicitly pinned, never `latest`: `latest` is not
+        # reproducible and silently upgrades the lint toolchain (the
+        # upstream repository broke its own CI this way once; see the
+        # v0.3.2 ci.yml post-mortem notes). golangci-lint-action v9 runs
+        # on node24; v2.15.0 is the pinned release that understands the
+        # repo's golangci-lint v2 config (.golangci.yml).
+      - name: golangci-lint (fail-closed)
+        uses: golangci/golangci-lint-action@v9.3.0
+        with:
+          version: v2.15.0
+          args: --timeout 5m
+
+  vuln:
+    name: Vulnerability scan (govulncheck)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+          cache: true
+      # Pinned for reproducibility; `@latest` would silently upgrade the
+        # scanner between runs.
+      - name: Install govulncheck (pinned v1.9.0)
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.9.0
+      - name: govulncheck ./... (fail-closed)
+        run: "$(go env GOPATH)/bin/govulncheck ./..."

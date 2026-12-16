@@ -1,0 +1,15 @@
+# GSEER .dockerignore — ported/adapted for the v0.4.0 layout
+# (owner decision D4: Docker capability retained). Keeps the build context
+# minimal so `docker build` never ships local state, test artifacts, or VCS
+# history into the image layers.
+.git
+.github
+build
+dist
+*.md
+!README.md
+.env
+.env.*
+!.env.example
+gseer
+gseer.exe
