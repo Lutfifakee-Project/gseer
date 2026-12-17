@@ -1,5 +1,24 @@
 # Changelog — gseer (core)
 
+## v0.4.3 — bare setup: the flagless install journey (2026-12-17)
+
+### Added
+- `gseer setup` with no arguments now completes the owner-specified user
+  journey install → setup → ready on a fresh machine: with no `--pack` and
+  no configured source it targets the canonical living-dataset release URL
+  (`gseer-dataset` releases/latest/download/pack.tar.gz) through the same
+  https-only fetch policy — full verification before anything touches
+  storage, URL recorded as `update.source` for `gseer update`. Precedence:
+  explicit `--pack` > configured `update.source` > canonical URL (pinned by
+  `TestResolvePackSourcePrecedence` / `TestDefaultDatasetURLPin`). If the
+  first dataset release does not exist yet, the fetch error explains the
+  one-time 'Dataset update' workflow step.
+
+### Compatibility
+- No exit-code or query-language changes; existing configs (`update.source`
+  set) behave exactly as v0.4.2 — the default only fills the previously
+  fatal "no dataset pack provided" path.
+
 ## v0.4.2 — setup from URL (the one-command install path) (2026-12-16)
 
 ### Added

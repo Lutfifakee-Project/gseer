@@ -7,7 +7,7 @@ import "runtime"
 // owner approval.
 const (
 	Product         = "gseer"
-	Version         = "0.4.2"
+	Version         = "0.4.3"
 	DatasetContract = "gseer.dataset-manifest/v1"
 	RecordSchema    = "gseer.dataset/asset/v1"
 )

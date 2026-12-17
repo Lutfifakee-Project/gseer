@@ -88,8 +88,9 @@ func usage() {
 Usage:
   gseer -h | help                    show this help
   gseer -v | --version | version | v show version
-  gseer setup [--pack PATH] [--force] [--json]
-                                     initial configuration and dataset init
+  gseer setup [--pack PATH|URL] [--force] [--json]
+                                     init + dataset; fresh install: no --pack
+                                     = the canonical living-dataset URL
   gseer search 'QUERY' [flags]       search the accepted dataset
   gseer doctor [--json]              installation and dataset diagnostics
   gseer update [--pack PATH] [--rollback] [--json]

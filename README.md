@@ -6,32 +6,39 @@ intelligence queries (IP addresses, CIDR blocks, domains, protocol services)
 with full provenance, and updates the dataset atomically with rollback.
 
 - **Product:** GSEER Core
-- **Version:** 0.4.2
+- **Version:** 0.4.3
 - **Dataset contract:** `gseer.dataset-manifest/v1` (produced by GSEER Dataset v1.2.2)
 - **License:** MIT (code) — dataset licenses are carried inside each pack
 
-## Quickstart — install → setup → siap digunakan (v0.4.2)
+## Quickstart — install → setup → siap digunakan (v0.4.3)
 
 The dataset itself is a living product: the gseer-dataset repo rebuilds it
 on GitHub Actions every 6 hours and publishes it as a release asset, so a
 fresh install always starts from the newest data:
 
 ```bash
-# one command (downloads the right binary for your OS/arch, runs setup, verifies):
+# Go users — install straight from the module, then two commands, no flags:
+go install -v github.com/Lutfifakee-Project/gseer/cmd/gseer@latest
+gseer setup          # no --pack needed: canonical living-dataset URL
+gseer doctor         # → HEALTHY
+gseer search 'app=wordpress'
+
+# one command without Go (downloads the right binary, runs setup, verifies):
 curl -fsSL https://raw.githubusercontent.com/Lutfifakee-Project/gseer/main/scripts/bootstrap.sh | sh
 # (or clone the repo and run: sh scripts/bootstrap.sh)
 
 # manual, if you prefer explicit steps:
 #  1. download gseer-<ver>-<os>-<arch> from https://github.com/Lutfifakee-Project/gseer/releases/latest
-#  2. gseer setup --pack https://github.com/Lutfifakee-Project/gseer-dataset/releases/latest/download/pack.tar.gz
+#  2. gseer setup            (bare = canonical dataset URL; or --pack <file|URL>)
 #  3. gseer search 'tld=id'
 ```
 
-`setup --pack <https URL>` downloads the pack through the https-only fetch
-policy, verifies it fully before touching storage, and records the URL as
-`update.source` — so `gseer update` re-fetches the same source anytime and
-stays fresh. Packs are also available as `pack-lite.tar.gz` (top-100k
-domains) for low-bandwidth installs.
+`gseer setup` (bare, fresh machine) fetches the canonical dataset URL; an
+explicit `--pack <https URL>` overrides it. Downloads go through the
+https-only fetch policy, are verified fully before touching storage, and the
+URL is recorded as `update.source` — so `gseer update` re-fetches the same
+source anytime and stays fresh. Packs are also available as
+`pack-lite.tar.gz` (top-100k domains) for low-bandwidth installs.
 
 ## Search-intelligence query language (B-P7)
 

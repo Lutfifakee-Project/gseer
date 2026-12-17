@@ -35,6 +35,26 @@ type Result struct {
 	Note            string `json:"note,omitempty"`
 }
 
+// DefaultDatasetURL is the canonical living-dataset pack, published by the
+// gseer-dataset "Dataset update" workflow as a release asset
+// (releases/latest/download). A bare `gseer setup` on a fresh machine
+// targets this URL; --pack still overrides it.
+const DefaultDatasetURL = "https://github.com/Lutfifakee-Project/gseer-dataset/releases/latest/download/pack.tar.gz"
+
+// resolvePackSource implements the setup pack precedence: explicit --pack
+// argument, then the configured update.source, then DefaultDatasetURL. The
+// bool reports whether the default was applied (fetch errors for the default
+// get a first-release hint).
+func resolvePackSource(packArg, cfgSource string) (string, bool) {
+	if packArg != "" {
+		return packArg, false
+	}
+	if cfgSource != "" {
+		return cfgSource, false
+	}
+	return DefaultDatasetURL, true
+}
+
 // Run executes setup. packArg may be empty to reuse the configured source.
 func Run(cfg *config.Config, packArg string, force bool) (*Result, error) {
 	res := &Result{Home: cfg.Home}
@@ -56,14 +76,11 @@ func Run(cfg *config.Config, packArg string, force bool) (*Result, error) {
 		return nil, fmt.Errorf("create storage dir: %v", err)
 	}
 
-	// 3. pack source resolution
-	packPath := packArg
-	if packPath == "" {
-		packPath = cfg.Update.Source
-	}
-	if packPath == "" {
-		return nil, fmt.Errorf("no dataset pack provided: use --pack <pack dir or .tar.gz> (it will be recorded as update.source)")
-	}
+	// 3. pack source resolution: explicit --pack beats the configured
+	// update.source; a fresh machine (no configured source, no --pack)
+	// falls back to DefaultDatasetURL — the owner-specified user journey
+	// install → setup → ready needs no flags (owner decision 2026-12-17).
+	packPath, defaulted := resolvePackSource(packArg, cfg.Update.Source)
 	// Release blocker 2026-12-11: a relative --pack was recorded verbatim into
 	// update.source; a later doctor run from a different working directory
 	// failed "source path missing". Local paths are therefore normalized to
@@ -83,6 +100,9 @@ func Run(cfg *config.Config, packArg string, force bool) (*Result, error) {
 	if isRemoteSource(packPath) {
 		fetched, _, ferr := updater.FetchSource(cfg, packPath)
 		if ferr != nil {
+			if defaulted {
+				return nil, fmt.Errorf("pack fetch failed: %v\n       note: the living dataset publishes at this URL after the first gseer-dataset 'Dataset update' workflow run — until then use --pack <pack file>", ferr)
+			}
 			return nil, fmt.Errorf("pack fetch failed: %v", ferr)
 		}
 		p = fetched
