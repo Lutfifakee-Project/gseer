@@ -1,5 +1,24 @@
 # Changelog — gseer (core)
 
+## v0.4.4 — CI/release version locks derived from version.go (2026-12-18)
+
+### Fixed
+- The v0.4.3 GitHub runs exposed two stale hardcoded release numbers that
+  never got bumped with the code: `release.yml` refused to publish tag
+  v0.4.3 ("does not match locked binary version 0.4.2" — the Tag↔version
+  binding, asset names and smoke greps were all hardcoded to the v0.4.2
+  era), and `ci.yml`'s version smoke test still grepped for `gseer 0.4.0`.
+- Both workflows now derive the expected version from
+  `internal/version/version.go` at run time (fail-closed if derivation
+  fails): the tag↔version binding still refuses mismatched tags, binary
+  names, smoke tests and the asset-set assertion all follow the source of
+  truth. A future version bump can no longer break CI or release — the
+  lesson of this incident is encoded in the workflow itself.
+- No product behavior changes: binary output, exit codes, query language
+  and setup behavior are identical to v0.4.3 (suites re-verified 9/9 +
+  race 9/9; the new derivation logic is exercised verbatim in the local
+  CI-simulation evidence).
+
 ## v0.4.3 — bare setup: the flagless install journey (2026-12-17)
 
 ### Added

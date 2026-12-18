@@ -47,8 +47,12 @@ jobs:
             -ldflags "-s -w -X github.com/Lutfifakee-Project/gseer/internal/version.Commit=$(git rev-parse --short HEAD)" \
             -o gseer ./cmd/gseer
 
-      - name: Version smoke test (fail-closed)
-        run: ./gseer -v | grep -F 'gseer 0.4.0 (commit ' || { ./gseer -v; exit 1; }
+      - name: Version smoke test (fail-closed — expected version derived from version.go, never hardcoded)
+        run: |
+          ver="$(sed -n 's/.*[[:space:]]Version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' internal/version/version.go)"
+          test -n "$ver" || { echo "cannot derive version from version.go"; exit 1; }
+          echo "expected version: $ver"
+          ./gseer -v | grep -F "gseer $ver (commit " || { ./gseer -v; exit 1; }
 
       - name: Binary commit identity (fail-closed)
         run: './gseer -v | grep -F "commit $(git rev-parse --short HEAD)" || { ./gseer -v; echo "commit mismatch: binary does not carry HEAD commit"; exit 1; }'

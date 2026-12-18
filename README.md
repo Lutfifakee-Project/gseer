@@ -6,11 +6,11 @@ intelligence queries (IP addresses, CIDR blocks, domains, protocol services)
 with full provenance, and updates the dataset atomically with rollback.
 
 - **Product:** GSEER Core
-- **Version:** 0.4.3
+- **Version:** 0.4.4
 - **Dataset contract:** `gseer.dataset-manifest/v1` (produced by GSEER Dataset v1.2.2)
 - **License:** MIT (code) — dataset licenses are carried inside each pack
 
-## Quickstart — install → setup → siap digunakan (v0.4.3)
+## Quickstart — install → setup → siap digunakan (v0.4.4)
 
 The dataset itself is a living product: the gseer-dataset repo rebuilds it
 on GitHub Actions every 6 hours and publishes it as a release asset, so a

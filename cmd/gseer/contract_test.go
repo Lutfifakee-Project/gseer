@@ -53,13 +53,14 @@ func runCLI(t *testing.T, arg string) (string, int) {
 }
 
 // The flag surface must keep working, identically, on both forms. The
-// version literal evolves with releases (v0.4.3 = bare-setup default URL).
+// version literal evolves with releases (v0.4.4 = workflow version locks
+// derived from version.go — no hardcoded release numbers left in CI).
 func TestVersionFlagSurface(t *testing.T) {
 	v, rc := runCLI(t, "-v")
 	if rc != 0 {
 		t.Fatalf("-v: exit %d, want 0 (out: %s)", rc, v)
 	}
-	if !strings.HasPrefix(v, "gseer 0.4.3") {
+	if !strings.HasPrefix(v, "gseer 0.4.4") {
 		t.Fatalf("-v: unexpected version line %q", v)
 	}
 	vv, rc := runCLI(t, "--version")
@@ -79,7 +80,7 @@ func TestVersionSubcommandAccepted(t *testing.T) {
 	if rc != 0 {
 		t.Fatalf("version: exit %d, want 0 (out: %s)", rc, out)
 	}
-	if !strings.HasPrefix(out, "gseer 0.4.3") {
+	if !strings.HasPrefix(out, "gseer 0.4.4") {
 		t.Fatalf("version: unexpected version line %q", out)
 	}
 	outV, rc := runCLI(t, "v")
